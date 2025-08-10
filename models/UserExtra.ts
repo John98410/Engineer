@@ -3,7 +3,7 @@ const UserExtraSchema = new Schema({
   name: String,
   email: { type: String, unique: true, index: true },
   hashedPassword: String,
-  role: { type: String, enum: ['admin','staff'], default: 'staff' },
+  role: { type: String, enum: ['admin','staff','accountant'], default: 'staff' },
   phone: String,
   birthday: Date,
   image: String,

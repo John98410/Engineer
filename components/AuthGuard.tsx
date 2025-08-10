@@ -1,3 +1,48 @@
 'use client';
-import { SessionProvider } from 'next-auth/react';
-export default function AuthGuard({ children }: { children: React.ReactNode }) { return <SessionProvider>{children}</SessionProvider>; }
+import { SessionProvider, useSession } from 'next-auth/react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+
+function AuthCheck({ children }: { children: React.ReactNode }) {
+  const { data: session, status } = useSession();
+  const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (status === 'loading') return;
+
+    // If user is not authenticated and trying to access protected routes
+    if (!session && !pathname?.startsWith('/login') && !pathname?.startsWith('/register')) {
+      router.push('/login');
+      return;
+    }
+
+    // If user is authenticated and trying to access auth routes, redirect to dashboard
+    if (session && (pathname?.startsWith('/login') || pathname?.startsWith('/register'))) {
+      router.push('/dashboard');
+      return;
+    }
+  }, [session, status, pathname, router]);
+
+  // Show loading while checking authentication
+  if (status === 'loading') {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
+
+export default function AuthGuard({ children }: { children: React.ReactNode }) {
+  return (
+    <SessionProvider>
+      <AuthCheck>{children}</AuthCheck>
+    </SessionProvider>
+  );
+}

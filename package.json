@@ -1,15 +1,17 @@
 {
-  "name": "acme-admin-app",
+  "name": "engineer-app",
   "private": true,
-  "version": "0.3.0",
+  "version": "1.0.0",
   "scripts": {
     "dev": "next dev -H 0.0.0.0 -p 3000",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "migrate-roles": "node scripts/migrate-roles.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
+    "mongodb": "^6.3.0",
     "mongoose": "^8.4.1",
     "next": "14.2.5",
     "next-auth": "4.24.7",

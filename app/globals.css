@@ -4,4 +4,5 @@
 html, body, :root { height: 100%; }
 .input { @apply w-full border rounded px-3 py-2; }
 .btn { @apply inline-flex items-center gap-2 border rounded px-3 py-2 bg-gray-900 text-white hover:opacity-90; }
+.btn-outline { @apply inline-flex items-center gap-2 border rounded px-3 py-2 bg-white text-gray-900 border-gray-300 hover:bg-gray-50; }
 .card { @apply border rounded-xl p-4 bg-white shadow-sm; }

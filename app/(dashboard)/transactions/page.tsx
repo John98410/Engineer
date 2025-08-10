@@ -18,6 +18,18 @@ type Tx = {
   ownerName?: string;
 };
 
+type PaginationData = {
+  transactions: Tx[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNext: boolean;
+    hasPrev: boolean;
+  };
+};
+
 const fetcher = (u: string) => fetch(u).then(r => r.json());
 
 export default function TransactionsPage() {
@@ -29,18 +41,25 @@ export default function TransactionsPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [userId, setUserId] = useState('');
+  
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const txUrl = useMemo(() => {
     const qs = new URLSearchParams();
     if (from) qs.set('from', from);
     if (to) qs.set('to', to);
     if (isAdmin && userId) qs.set('userId', userId);
+    qs.set('page', currentPage.toString());
+    qs.set('limit', pageSize.toString());
     const q = qs.toString();
-    return `/api/transactions${q ? `?${q}` : ''}`;
-  }, [from, to, isAdmin, userId]);
+    return `/api/transactions?${q}`;
+  }, [from, to, isAdmin, userId, currentPage, pageSize]);
 
-  const { data, mutate, isLoading } = useSWR<Tx[]>(txUrl, fetcher);
-  const { data: users } = useSWR<any[]>(isAdmin ? '/api/users' : null, fetcher);
+  const { data, mutate, isLoading } = useSWR<PaginationData>(txUrl, fetcher);
+  const { data: usersData } = useSWR<{ users: any[]; pagination: any } | null>(isAdmin ? '/api/users' : null, fetcher);
+  const users = usersData?.users || [];
 
   // Modal state
   const [open, setOpen] = useState(false);
@@ -70,82 +89,125 @@ export default function TransactionsPage() {
 
   const openAdd = () => {
     setEditing(null);
-    setForm({ date: '', amount: 0, description: '', notes: '' });
+    setForm({
+      date: new Date().toISOString().split('T')[0],
+      amount: 0,
+      description: '',
+      notes: '',
+    });
     setError('');
     setOpen(true);
   };
 
   const save = async () => {
-    setError('');
+    if (!form.date || form.amount === 0) {
+      setError('Date and amount are required');
+      return;
+    }
+
     setSaving(true);
+    setError('');
+
     try {
-      const method = editing ? 'PUT' : 'POST';
       const url = editing ? `/api/transactions/${editing._id}` : '/api/transactions';
-      const payload = {
-        date: form.date,
-        amount: Number(form.amount),
-        description: form.description,
-        notes: form.notes,
-      };
-      const res = await fetch(url, {
+      const method = editing ? 'PUT' : 'POST';
+      
+      const response = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          ...form,
+          userId: editing ? editing.userId?._id : undefined,
+        }),
       });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        throw new Error(d.error || `Request failed (${res.status})`);
+
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(error);
       }
-      await mutate();
+
       setOpen(false);
-    } catch (e: any) {
-      setError(e?.message || 'Failed to save');
-      console.error('Save transaction failed', e);
+      mutate();
+    } catch (err: any) {
+      setError(err.message);
     } finally {
       setSaving(false);
     }
   };
 
   const remove = async (tx: Tx) => {
-    if (!confirm('Delete this transaction?')) return;
-    const res = await fetch(`/api/transactions/${tx._id}`, { method: 'DELETE' });
-    if (res.ok) mutate();
+    if (!confirm('Are you sure you want to delete this transaction?')) return;
+    
+    try {
+      await fetch(`/api/transactions/${tx._id}`, { method: 'DELETE' });
+      mutate();
+    } catch (err) {
+      console.error('Failed to delete transaction:', err);
+    }
   };
 
   const setStatus = async (tx: Tx, status: 'approved' | 'rejected') => {
-    const res = await fetch(`/api/transactions/${tx._id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) mutate();
+    try {
+      await fetch(`/api/transactions/${tx._id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...tx, status }),
+      });
+      mutate();
+    } catch (err) {
+      console.error('Failed to update status:', err);
+    }
   };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setCurrentPage(1);
+  };
+
+  const applyFilters = () => {
+    setCurrentPage(1);
+    mutate();
+  };
+
+  const transactions = data?.transactions || [];
+  const pagination = data?.pagination;
 
   return (
     <div className="space-y-4">
-      {/* Header + Filters */}
-      <div className="flex items-end gap-3 flex-wrap">
+      {/* Header + Title */}
+      <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Transactions</h1>
-        <div className="ml-auto flex items-end gap-3 flex-wrap">
-          <div>
-            <label className="block text-xs mb-1 text-gray-600">From</label>
-            <input
-              className="input"
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className="block text-xs mb-1 text-gray-600">To</label>
-            <input
-              className="input"
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </div>
-          {isAdmin && (
+        <button type="button" className="btn" onClick={openAdd}>
+          Add
+        </button>
+      </div>
+
+      {/* Filters - Admin Only */}
+      {isAdmin && (
+        <div className="flex items-end gap-3 flex-wrap">
+          <div className="flex items-end gap-3 flex-wrap">
+            <div>
+              <label className="block text-xs mb-1 text-gray-600">From</label>
+              <input
+                className="input"
+                type="date"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="block text-xs mb-1 text-gray-600">To</label>
+              <input
+                className="input"
+                type="date"
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+              />
+            </div>
             <div>
               <label className="block text-xs mb-1 text-gray-600">User</label>
               <select
@@ -161,15 +223,38 @@ export default function TransactionsPage() {
                 ))}
               </select>
             </div>
-          )}
-          <button type="button" className="btn" onClick={() => mutate()}>
-            <Filter size={16} /> Apply
-          </button>
-          <button type="button" className="btn" onClick={openAdd}>
-            Add
-          </button>
+            <button type="button" className="btn" onClick={applyFilters}>
+              <Filter size={16} /> Apply
+            </button>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* Results Summary */}
+      {data && (
+        <div className="flex items-center justify-between">
+          <div className="text-sm text-gray-600">
+            <span>
+              Showing {data.pagination.total} transaction{data.pagination.total !== 1 ? 's' : ''} total
+            </span>
+          </div>
+          
+          {/* Page Size Selector */}
+          <div className="flex items-center gap-2">
+            <label className="text-sm font-medium">Show:</label>
+            <select 
+              value={pageSize} 
+              onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+              className="border rounded px-2 py-1 text-sm"
+            >
+              <option value={5}>5</option>
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+            </select>
+          </div>
+        </div>
+      )}
 
       {/* Table */}
       <div className="card p-0 overflow-hidden">
@@ -185,14 +270,20 @@ export default function TransactionsPage() {
             </tr>
           </thead>
           <tbody>
-            {isLoading || !data || data.length === 0 ? (
+            {isLoading ? (
               <tr>
                 <td colSpan={6} className="px-3 py-6 text-center text-gray-500">
-                  No transactions.
+                  Loading...
+                </td>
+              </tr>
+            ) : transactions.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-3 py-6 text-center text-gray-500">
+                  No transactions found.
                 </td>
               </tr>
             ) : (
-              data.map((t) => {
+              transactions.map((t) => {
                 const isPending = t.status === 'pending';
                 return (
                   <tr key={t._id} className="border-t">
@@ -263,6 +354,65 @@ export default function TransactionsPage() {
           </tbody>
         </table>
       </div>
+
+      {/* Pagination Controls */}
+      {pagination && pagination.totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <div className="text-sm text-gray-600">
+            Showing {((pagination.page - 1) * pagination.limit) + 1} to{' '}
+            {Math.min(pagination.page * pagination.limit, pagination.total)} of{' '}
+            {pagination.total} results
+          </div>
+          
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => handlePageChange(pagination.page - 1)}
+              disabled={!pagination.hasPrev}
+              className="px-3 py-1 border rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+            >
+              Previous
+            </button>
+            
+            {/* Page Numbers */}
+            <div className="flex gap-1">
+              {Array.from({ length: Math.min(5, pagination.totalPages) }, (_, i) => {
+                let pageNum;
+                if (pagination.totalPages <= 5) {
+                  pageNum = i + 1;
+                } else if (pagination.page <= 3) {
+                  pageNum = i + 1;
+                } else if (pagination.page >= pagination.totalPages - 2) {
+                  pageNum = pagination.totalPages - 4 + i;
+                } else {
+                  pageNum = pagination.page - 2 + i;
+                }
+                
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => handlePageChange(pageNum)}
+                    className={`px-3 py-1 border rounded text-sm ${
+                      pageNum === pagination.page
+                        ? 'bg-blue-500 text-white border-blue-500'
+                        : 'hover:bg-gray-50'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+            </div>
+            
+            <button
+              onClick={() => handlePageChange(pagination.page + 1)}
+              disabled={!pagination.hasNext}
+              className="px-3 py-1 border rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Modal */}
       <Modal
