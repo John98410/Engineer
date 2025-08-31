@@ -241,7 +241,7 @@ export default function UsersPage() {
           <div>
             <label className="block text-xs mb-1 text-gray-600">Role Filter</label>
             <select
-              className="input"
+              className="select focus-ring"
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
             >
@@ -255,7 +255,7 @@ export default function UsersPage() {
           <div>
             <label className="block text-xs mb-1 text-gray-600">Status</label>
             <select
-              className="input"
+              className="select focus-ring"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
@@ -298,7 +298,7 @@ export default function UsersPage() {
             <select 
               value={pageSize} 
               onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-              className="border rounded px-2 py-1 text-sm"
+              className="select focus-ring text-sm"
             >
               <option value={5}>5</option>
               <option value={10}>10</option>

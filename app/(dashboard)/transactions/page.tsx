@@ -211,7 +211,7 @@ export default function TransactionsPage() {
             <div>
               <label className="block text-xs mb-1 text-gray-600">User</label>
               <select
-                className="input"
+                className="select focus-ring"
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
               >
@@ -245,7 +245,7 @@ export default function TransactionsPage() {
             <select 
               value={pageSize} 
               onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-              className="border rounded px-2 py-1 text-sm"
+              className="select focus-ring text-sm"
             >
               <option value={5}>5</option>
               <option value={10}>10</option>
@@ -288,7 +288,7 @@ export default function TransactionsPage() {
                 return (
                   <tr key={t._id} className="border-t">
                     <td className="px-3 py-2">
-                      {t.date ? new Date(t.date).toLocaleDateString() : '—'}
+                      {t.date ? new Date(t.date).toISOString().split('T')[0] : '—'}
                     </td>
                     <td className="px-3 py-2">
                       ${Number(t.amount || 0).toFixed(2)}
@@ -296,7 +296,7 @@ export default function TransactionsPage() {
                     <td className="px-3 py-2">{t.description || '—'}</td>
                     <td className="px-3 py-2">{t.status}</td>
                     <td className="px-3 py-2">
-                      {t.ownerEmail || t.userId?.email || '—'}
+                      {t.ownerName || t.userId?.name || '—'}
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex gap-2 flex-wrap">

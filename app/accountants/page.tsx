@@ -43,7 +43,7 @@ export default function AccountantsPage() {
         <div className="flex items-center space-x-2">
           <label className="text-sm text-gray-600">Period:</label>
           <select
-            className="input text-sm"
+            className="select focus-ring text-sm"
             value={selectedPeriod}
             onChange={(e) => setSelectedPeriod(e.target.value)}
           >

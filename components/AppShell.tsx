@@ -16,13 +16,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   
   if (isAuth) return <>{children}</>;
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-screen bg-background transition-all duration-300">
       <Topbar />
       <Sidebar isCollapsed={isSidebarCollapsed} onToggle={toggleSidebar} />
-      <div className={`flex-1 pt-14 bg-gray-50 transition-all duration-300 ${
-        isSidebarCollapsed ? 'pl-16' : 'pl-60'
+      <div className={`flex-1 pt-16 transition-all duration-300 ${
+        isSidebarCollapsed ? 'pl-20' : 'pl-64'
       }`}>
-        <div className="max-w-6xl mx-auto p-4 pb-8">{children}</div>
+        <div className="max-w-7xl mx-auto p-6 pb-12">
+          <div className="animate-fade-in-up">
+            {children}
+          </div>
+        </div>
       </div>
       <Footer />
     </div>
