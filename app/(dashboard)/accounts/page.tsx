@@ -114,7 +114,7 @@ export default function AccountsPage() {
           <select 
             value={pageSize} 
             onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-            className="border rounded px-2 py-1 text-sm"
+            className="select focus-ring text-sm"
           >
             <option value={5}>5</option>
             <option value={10}>10</option>
@@ -170,7 +170,7 @@ export default function AccountsPage() {
                 <td className="px-3 py-2">{a.email}</td>
                 <td className="px-3 py-2">{a.phone}</td>
                 <td className="px-3 py-2">{a.address}</td>
-                <td className="px-3 py-2">{(a as any).ownerEmail || "—"}</td>
+                <td className="px-3 py-2">{(a as any).ownerName || "—"}</td>
                 <td className="px-3 py-2">
                   <div className="flex gap-2">
                     <button className="btn" onClick={() => openEdit(a)}>Edit</button>

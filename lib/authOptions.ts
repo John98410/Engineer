@@ -10,13 +10,16 @@ export const authOptions: NextAuthOptions = {
   providers: [
     Credentials({
       name: 'Credentials',
-      credentials: { email: { label: 'Email', type: 'text' }, password: { label: 'Password', type: 'password' } },
+      credentials: { username: { label: 'Username', type: 'text' }, password: { label: 'Password', type: 'password' } },
       async authorize(credentials) {
-        const email = credentials?.email?.toLowerCase();
+        const username = credentials?.username?.toLowerCase();
         const password = credentials?.password || '';
-        if (!email || !password) return null;
+        if (!username || !password) return null;
         await dbConnect();
-        const user = await UserExtra.findOne({ email });
+        const user = await UserExtra.findOne({  $or: [
+          { name: new RegExp(`^${username}$`, "i") },
+          { email: new RegExp(`^${username}$`, "i") }
+        ] });
         if (!user || !user.hashedPassword) return null;
         const ok = await compare(password, user.hashedPassword);
         if (!ok) return null;
